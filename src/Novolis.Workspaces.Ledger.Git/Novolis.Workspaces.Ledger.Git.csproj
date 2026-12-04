@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\..\build\Novolis.Workspaces.Packaging.props" />
+  <PropertyGroup>
+    <PackageId>Novolis.Workspaces.Ledger.Git</PackageId>
+    <RootNamespace>Novolis.Workspaces.Ledger.Git</RootNamespace>
+    <IsPackable>true</IsPackable>
+    <Description>Git forest adapter for the work ledger: status matrix, base SHAs, and dirty footprint.</Description>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Novolis.Workspaces.Ledger\Novolis.Workspaces.Ledger.csproj" />
+    <LibraryReference Include="Novolis.IO.Git" />
+    <LibraryReference Include="Novolis.IO.Paths" />
+  </ItemGroup>
+</Project>
