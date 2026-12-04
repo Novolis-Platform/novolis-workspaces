@@ -23,6 +23,8 @@
     <Project Path="src/Novolis.Workspaces.Ledger/Novolis.Workspaces.Ledger.csproj" />
     <Project Path="src/Novolis.Workspaces.Ledger.Git/Novolis.Workspaces.Ledger.Git.csproj" />
     <Project Path="src/Novolis.Workspaces.Ledger.DotNet/Novolis.Workspaces.Ledger.DotNet.csproj" />
+    <Project Path="src/Novolis.Work.Abstractions/Novolis.Work.Abstractions.csproj" />
+    <Project Path="src/Novolis.Work.Ledger/Novolis.Work.Ledger.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Novolis.Workspaces.Unit/Novolis.Workspaces.Unit.csproj" />

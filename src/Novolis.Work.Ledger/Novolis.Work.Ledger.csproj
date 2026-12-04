@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\..\build\Novolis.Workspaces.Packaging.props" />
+  <PropertyGroup>
+    <PackageId>Novolis.Work.Ledger</PackageId>
+    <RootNamespace>Novolis.Work.Ledger</RootNamespace>
+    <IsPackable>true</IsPackable>
+    <Description>File ledger adapter for Novolis.Work stores over Novolis.Workspaces.Ledger.</Description>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Novolis.Work.Abstractions\Novolis.Work.Abstractions.csproj" />
+    <ProjectReference Include="..\Novolis.Workspaces.Ledger\Novolis.Workspaces.Ledger.csproj" />
+  </ItemGroup>
+</Project>

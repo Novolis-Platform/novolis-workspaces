@@ -35,5 +35,7 @@
     <ProjectReference Include="..\..\src\Novolis.Workspaces.Ledger\Novolis.Workspaces.Ledger.csproj" />
     <ProjectReference Include="..\..\src\Novolis.Workspaces.Ledger.Git\Novolis.Workspaces.Ledger.Git.csproj" />
     <ProjectReference Include="..\..\src\Novolis.Workspaces.Ledger.DotNet\Novolis.Workspaces.Ledger.DotNet.csproj" />
+    <ProjectReference Include="..\..\src\Novolis.Work.Abstractions\Novolis.Work.Abstractions.csproj" />
+    <ProjectReference Include="..\..\src\Novolis.Work.Ledger\Novolis.Work.Ledger.csproj" />
   </ItemGroup>
 </Project>
