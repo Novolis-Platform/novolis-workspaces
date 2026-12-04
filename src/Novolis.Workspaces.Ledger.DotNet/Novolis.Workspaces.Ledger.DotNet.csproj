@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\..\build\Novolis.Workspaces.Packaging.props" />
+  <PropertyGroup>
+    <PackageId>Novolis.Workspaces.Ledger.DotNet</PackageId>
+    <RootNamespace>Novolis.Workspaces.Ledger.DotNet</RootNamespace>
+    <IsPackable>true</IsPackable>
+    <Description>Package-map dependency graph for work-item impact over a .NET multi-repo checkout.</Description>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Novolis.Workspaces.Ledger\Novolis.Workspaces.Ledger.csproj" />
+  </ItemGroup>
+</Project>
