@@ -25,6 +25,8 @@
     <PackageVersion Include="Microsoft.Extensions.Hosting" Version="11.0.0" />
     <PackageVersion Include="Novolis.IO.Workspace.Abstractions" Version="2027.0.*" />
     <PackageVersion Include="Novolis.IO.Git" Version="2027.0.*" />
+    <PackageVersion Include="Novolis.IO.GitHub" Version="2027.0.*" />
+    <PackageVersion Include="Octokit" Version="14.0.0" />
     <PackageVersion Include="Novolis.Avalonia.Rendering" Version="2027.0.*" />
     <PackageVersion Include="Novolis.Audio.Core" Version="2027.0.*" />
     <PackageVersion Include="Novolis.Audio.Playback" Version="2027.0.*" />
