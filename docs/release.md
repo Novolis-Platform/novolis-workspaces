@@ -7,5 +7,5 @@ Version: `build/version.json` + CI build number (`YEAR.MAJOR.MINOR.BUILD`).
 Consumers:
 
 ```xml
-<PackageReference Include="Novolis.Workspaces.Timeline" Version="2026.1.*" />
+<PackageReference Include="Novolis.Workspaces.Timeline" Version="2027.0.*" />
 ```

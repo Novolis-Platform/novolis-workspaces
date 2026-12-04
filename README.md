@@ -77,7 +77,7 @@ Adapters compose the three (`Novolis.Workspaces.Snapshots`, `Novolis.Workspaces.
 
 ## Install
 
-`Novolis.*` packages publish to [GitHub Packages](https://github.com/orgs/Novolis-Platform/packages) (`2026.1.*`). Third-party dependencies resolve from [nuget.org](https://www.nuget.org).
+`Novolis.*` packages publish to [GitHub Packages](https://github.com/orgs/Novolis-Platform/packages) (`2027.0.*`). Third-party dependencies resolve from [nuget.org](https://www.nuget.org).
 
 ```bash
 dotnet add package Novolis.Workspaces.Timeline
