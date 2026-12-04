@@ -4,9 +4,9 @@
     <CentralPackageFloatingVersionsEnabled>true</CentralPackageFloatingVersionsEnabled>
   </PropertyGroup>
   <ItemGroup>
-    <PackageVersion Include="Microsoft.SourceLink.GitHub" Version="10.0.402" />
+    <PackageVersion Include="Microsoft.SourceLink.GitHub" Version="11.0.100" />
     <PackageVersion Include="Microsoft.Build.Locator" Version="1.11.2" />
-    <!-- Roslyn's net10.0 MSBuild workspace host requires the framework asset. -->
+    <!-- Roslyn's net11.0 MSBuild workspace host requires the framework asset. -->
     <PackageVersion Include="Microsoft.Build.Framework" Version="18.11.0" />
     <!-- MSBuild 18.11's locator validation requires this build-only asset to be private. -->
     <PackageVersion Include="Microsoft.NET.StringTools" Version="18.11.0" />
@@ -22,7 +22,7 @@
     <PackageVersion Include="Avalonia.Desktop" Version="12.1.4" />
     <PackageVersion Include="Avalonia.Fonts.Inter" Version="12.1.4" />
     <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.1.4" />
-    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.13" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="11.0.0" />
     <PackageVersion Include="Novolis.IO.Workspace.Abstractions" Version="2026.1.*" />
     <PackageVersion Include="Novolis.IO.Git" Version="2026.1.*" />
     <PackageVersion Include="Novolis.Avalonia.Rendering" Version="2026.1.*" />
