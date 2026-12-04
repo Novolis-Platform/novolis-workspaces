@@ -32,5 +32,6 @@
     <ProjectReference Include="..\..\src\Novolis.Workspaces.DotNet.Git\Novolis.Workspaces.DotNet.Git.csproj" />
     <ProjectReference Include="..\..\src\Novolis.Workspaces.Snapshots\Novolis.Workspaces.Snapshots.csproj" />
     <ProjectReference Include="..\..\src\Novolis.Workspaces.Timeline\Novolis.Workspaces.Timeline.csproj" />
+    <ProjectReference Include="..\..\src\Novolis.Workspaces.Ledger\Novolis.Workspaces.Ledger.csproj" />
   </ItemGroup>
 </Project>

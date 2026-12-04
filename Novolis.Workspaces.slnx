@@ -20,6 +20,7 @@
     <Project Path="src/Novolis.Workspaces.Snapshots/Novolis.Workspaces.Snapshots.csproj" />
     <Project Path="src/Novolis.Workspaces.Timeline/Novolis.Workspaces.Timeline.csproj" />
     <Project Path="src/Novolis.Workspaces.Projects.Timeline/Novolis.Workspaces.Projects.Timeline.csproj" />
+    <Project Path="src/Novolis.Workspaces.Ledger/Novolis.Workspaces.Ledger.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Novolis.Workspaces.Unit/Novolis.Workspaces.Unit.csproj" />

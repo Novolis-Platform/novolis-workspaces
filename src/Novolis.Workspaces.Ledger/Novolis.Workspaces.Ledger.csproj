@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\..\build\Novolis.Workspaces.Packaging.props" />
+  <PropertyGroup>
+    <PackageId>Novolis.Workspaces.Ledger</PackageId>
+    <RootNamespace>Novolis.Workspaces.Ledger</RootNamespace>
+    <IsPackable>true</IsPackable>
+    <Description>Generic work-item ledger over a whole multi-repo checkout: documents, active pointer, footprint, and impact.</Description>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+</Project>
