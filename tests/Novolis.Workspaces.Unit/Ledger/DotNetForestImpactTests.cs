@@ -10,8 +10,12 @@ public sealed class DotNetForestImpactTests
     public async Task Compute_FromWorkspacesFootprint_IncludesToolsConsumers()
     {
         var checkout = Novolis.IO.Paths.CheckoutRoot.Resolve();
+        var map = Path.Combine(checkout, "novolis-governance", "build", "generated", "Novolis.PackageToProject.props");
+        if (!File.Exists(map))
+            return; // Forest map is only present in a multi-repo checkout.
+
         var footprint = new WorkItemFootprint(["novolis-workspaces"]);
-        var impact = DotNetForestImpact.Compute(footprint, checkout);
+        var impact = DotNetForestImpact.Compute(footprint, checkout, map);
 
         await Assert.That(impact.Nodes).Contains("novolis-workspaces");
         await Assert.That(impact.Nodes).Contains("novolis-tools");
@@ -23,6 +27,9 @@ public sealed class DotNetForestImpactTests
     {
         var checkout = Novolis.IO.Paths.CheckoutRoot.Resolve();
         var map = Path.Combine(checkout, "novolis-governance", "build", "generated", "Novolis.PackageToProject.props");
+        if (!File.Exists(map))
+            return;
+
         var entries = PackageToProjectMapReader.Read(map, checkout);
         await Assert.That(entries.Count).IsGreaterThan(0);
         await Assert.That(entries.Any(e => e.PackageId == "Novolis.Workspaces.Ledger")).IsTrue();
