@@ -19,6 +19,22 @@ public static class ProjectRefModeVerifier
         if (regenerateMap)
             PackageToProjectMapWriter.Write(workspaceRoot, mapPath);
 
+        VerifyLibraryReferenceCopy(workspaceRoot, govRoot, failures);
+        if (!File.Exists(mapPath))
+        {
+            failures.Add($"Map file missing: {mapPath}");
+            return failures;
+        }
+
+        var mapEntries = ReadMapEntries(mapPath, failures);
+        var packable = CollectPackableProjects(workspaceRoot, failures);
+        ComparePackableToMap(workspaceRoot, packable, mapEntries, failures);
+        ValidateStaleMapEntries(workspaceRoot, packable, mapEntries, failures);
+        return failures;
+    }
+
+    private static void VerifyLibraryReferenceCopy(string workspaceRoot, string govRoot, List<string> failures)
+    {
         var lrSource = Path.Combine(workspaceRoot, "novolis-msbuild", "src", "Novolis.MSBuild.LibraryReference", "build");
         var lrCopy = Path.Combine(govRoot, "build", "libraryreference");
         foreach (var name in new[] { "Novolis.MSBuild.LibraryReference.props", "Novolis.MSBuild.LibraryReference.targets" })
@@ -31,19 +47,18 @@ public static class ProjectRefModeVerifier
                 continue;
             }
 
-            if (!CryptographicOperations.FixedTimeEquals(SHA256.HashData(File.ReadAllBytes(src)), SHA256.HashData(File.ReadAllBytes(dst))))
+            if (!CryptographicOperations.FixedTimeEquals(
+                    SHA256.HashData(File.ReadAllBytes(src)),
+                    SHA256.HashData(File.ReadAllBytes(dst))))
                 failures.Add($"LibraryReference drift: {name} in novolis-msbuild does not match novolis-governance/build/libraryreference.");
         }
 
         if (!File.Exists(Path.Combine(govRoot, "build", "Novolis.LibraryReference.targets")))
             failures.Add("Missing novolis-governance/build/Novolis.LibraryReference.targets");
+    }
 
-        if (!File.Exists(mapPath))
-        {
-            failures.Add($"Map file missing: {mapPath}");
-            return failures;
-        }
-
+    private static Dictionary<string, string> ReadMapEntries(string mapPath, List<string> failures)
+    {
         var mapEntries = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (Match m in Regex.Matches(
                      File.ReadAllText(mapPath),
@@ -55,27 +70,48 @@ public static class ProjectRefModeVerifier
                 failures.Add($"Duplicate map PackageId: {id}");
         }
 
+        return mapEntries;
+    }
+
+    private static Dictionary<string, string> CollectPackableProjects(string workspaceRoot, List<string> failures)
+    {
         var packable = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var repo in Directory.GetDirectories(workspaceRoot, "novolis-*"))
         {
             if (ExcludeRepo.IsMatch(Path.GetFileName(repo)))
                 continue;
             foreach (var csproj in Directory.EnumerateFiles(repo, "*.csproj", SearchOption.AllDirectories))
-            {
-                if (csproj.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase)
-                    || csproj.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase))
-                    continue;
-                var text = File.ReadAllText(csproj);
-                if (!Regex.IsMatch(text, @"<IsPackable>\s*true\s*</IsPackable>", RegexOptions.IgnoreCase))
-                    continue;
-                var idMatch = Regex.Match(text, @"<PackageId>\s*([^<]+?)\s*</PackageId>");
-                var packageId = idMatch.Success ? idMatch.Groups[1].Value.Trim() : Path.GetFileNameWithoutExtension(csproj);
-                var rel = Path.GetRelativePath(workspaceRoot, csproj).Replace('/', '\\');
-                if (!packable.TryAdd(packageId, rel))
-                    failures.Add($"Duplicate packable PackageId in tree: {packageId}");
-            }
+                TryAddPackableProject(workspaceRoot, csproj, packable, failures);
         }
 
+        return packable;
+    }
+
+    private static void TryAddPackableProject(
+        string workspaceRoot,
+        string csproj,
+        Dictionary<string, string> packable,
+        List<string> failures)
+    {
+        if (csproj.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase)
+            || csproj.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase))
+            return;
+        var text = File.ReadAllText(csproj);
+        if (!Regex.IsMatch(text, @"<IsPackable>\s*true\s*</IsPackable>", RegexOptions.IgnoreCase))
+            return;
+        var idMatch = Regex.Match(text, @"<PackageId>\s*([^<]+?)\s*</PackageId>");
+        var packageId = idMatch.Success ? idMatch.Groups[1].Value.Trim() : Path.GetFileNameWithoutExtension(csproj);
+        var rel = Path.GetRelativePath(workspaceRoot, csproj).Replace('/', '\\');
+        if (!packable.TryAdd(packageId, rel))
+            failures.Add($"Duplicate packable PackageId in tree: {packageId}");
+    }
+
+    private static void ComparePackableToMap(
+        string workspaceRoot,
+        Dictionary<string, string> packable,
+        Dictionary<string, string> mapEntries,
+        List<string> failures)
+    {
         foreach (var kv in packable)
         {
             if (!mapEntries.TryGetValue(kv.Key, out var mapped))
@@ -87,7 +123,14 @@ public static class ProjectRefModeVerifier
             if (!string.Equals(mapped, kv.Value, StringComparison.OrdinalIgnoreCase))
                 failures.Add($"Map path mismatch for {kv.Key}: map='{mapped}' actual='{kv.Value}'");
         }
+    }
 
+    private static void ValidateStaleMapEntries(
+        string workspaceRoot,
+        Dictionary<string, string> packable,
+        Dictionary<string, string> mapEntries,
+        List<string> failures)
+    {
         foreach (var kv in mapEntries)
         {
             if (!packable.ContainsKey(kv.Key))
@@ -95,7 +138,5 @@ public static class ProjectRefModeVerifier
             if (!File.Exists(Path.Combine(workspaceRoot, kv.Value)))
                 failures.Add($"Map path does not exist: {kv.Key} -> {kv.Value}");
         }
-
-        return failures;
     }
 }
