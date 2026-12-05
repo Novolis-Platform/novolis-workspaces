@@ -111,28 +111,34 @@ public sealed class GitHubIssueTemplateCatalog : IIssueTemplateCatalog
             var line = lines[i].TrimEnd('\r');
             if (!line.StartsWith(key + ":", StringComparison.OrdinalIgnoreCase))
                 continue;
+
             var inline = line[(key.Length + 1)..].Trim();
-            if (inline.StartsWith('[') && inline.EndsWith(']'))
-            {
-                return inline.Trim('[', ']')
-                    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                    .Select(s => s.Trim('"', '\''))
-                    .Where(s => s.Length > 0)
-                    .ToArray();
-            }
-
-            var values = new List<string>();
-            for (var j = i + 1; j < lines.Length; j++)
-            {
-                var item = lines[j].TrimEnd('\r').Trim();
-                if (!item.StartsWith("- ", StringComparison.Ordinal))
-                    break;
-                values.Add(item[2..].Trim().Trim('"', '\''));
-            }
-
-            return values;
+            return inline.StartsWith('[') && inline.EndsWith(']')
+                ? ParseInlineYamlList(inline)
+                : ParseIndentedYamlList(lines, i + 1);
         }
 
         return [];
+    }
+
+    static string[] ParseInlineYamlList(string inline) =>
+        inline.Trim('[', ']')
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(s => s.Trim('"', '\''))
+            .Where(s => s.Length > 0)
+            .ToArray();
+
+    static List<string> ParseIndentedYamlList(string[] lines, int startIndex)
+    {
+        var values = new List<string>();
+        for (var j = startIndex; j < lines.Length; j++)
+        {
+            var item = lines[j].TrimEnd('\r').Trim();
+            if (!item.StartsWith("- ", StringComparison.Ordinal))
+                break;
+            values.Add(item[2..].Trim().Trim('"', '\''));
+        }
+
+        return values;
     }
 }

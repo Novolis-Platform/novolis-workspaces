@@ -56,24 +56,7 @@ public sealed class FileSystemTimeline<TSnapshotRef> : ITimeline<TSnapshotRef>
     {
         _ = cancellationToken;
         lock (_gate)
-        {
-            if (!_fileSystem.File.Exists(NodePath(node)))
-                throw new TimelineException($"Node '{node}' was not found.");
-
-            var state = LoadState();
-            if (state.Branches.All(b => b.Id != branch))
-                throw new TimelineException($"Branch '{branch}' does not exist.");
-
-            var nodeFile = JsonSerializer.Deserialize<NodeFile<TSnapshotRef>>(
-                _fileSystem.File.ReadAllText(NodePath(node)), _jsonOptions)
-                ?? throw new TimelineException($"Node '{node}' is invalid.");
-
-            if (nodeFile.BranchId != branch)
-                throw new TimelineException($"Node '{node}' is not on branch '{branch}'.");
-
-            state.Heads[branch] = node;
-            SaveState(state);
-        }
+            MoveHeadUnderLock(branch, node);
 
         return ValueTask.CompletedTask;
     }
@@ -121,6 +104,66 @@ public sealed class FileSystemTimeline<TSnapshotRef> : ITimeline<TSnapshotRef>
         _ = cancellationToken;
         lock (_gate)
             return ValueTask.FromResult(LoadState().Head);
+    }
+
+    private TimelineNode<TSnapshotRef> CreateNodeAndAdvanceHead(
+        TSnapshotRef snapshot,
+        TimelineMetadata metadata,
+        TimelineNodeId? parentId,
+        BranchId? branchId)
+    {
+        var state = LoadState();
+        var branch = branchId ?? BranchId.Main;
+        if (!state.Branches.Any(b => b.Id == branch))
+            throw new TimelineException($"Branch '{branch}' does not exist.");
+
+        var resolvedParent = parentId;
+        if (resolvedParent is null && state.Heads.TryGetValue(branch, out var head))
+            resolvedParent = head;
+
+        var node = new TimelineNode<TSnapshotRef>(
+            TimelineNodeId.New(),
+            resolvedParent,
+            branch,
+            snapshot,
+            metadata,
+            DateTimeOffset.UtcNow);
+
+        state.Heads[branch] = node.Id;
+        SaveState(state);
+        return node;
+    }
+
+    private void MoveHeadUnderLock(BranchId branch, TimelineNodeId node)
+    {
+        var nodeFile = ReadNodeFileOrThrow(node);
+        var state = LoadState();
+        EnsureBranchExists(state, branch);
+        EnsureNodeOnBranch(nodeFile, branch, node);
+        state.Heads[branch] = node;
+        SaveState(state);
+    }
+
+    private NodeFile<TSnapshotRef> ReadNodeFileOrThrow(TimelineNodeId node)
+    {
+        if (!_fileSystem.File.Exists(NodePath(node)))
+            throw new TimelineException($"Node '{node}' was not found.");
+
+        return JsonSerializer.Deserialize<NodeFile<TSnapshotRef>>(
+            _fileSystem.File.ReadAllText(NodePath(node)), _jsonOptions)
+            ?? throw new TimelineException($"Node '{node}' is invalid.");
+    }
+
+    private static void EnsureBranchExists(TimelineState state, BranchId branch)
+    {
+        if (state.Branches.All(b => b.Id != branch))
+            throw new TimelineException($"Branch '{branch}' does not exist.");
+    }
+
+    private static void EnsureNodeOnBranch(NodeFile<TSnapshotRef> nodeFile, BranchId branch, TimelineNodeId node)
+    {
+        if (nodeFile.BranchId != branch)
+            throw new TimelineException($"Node '{node}' is not on branch '{branch}'.");
     }
 
     private void EnsureLayout()
