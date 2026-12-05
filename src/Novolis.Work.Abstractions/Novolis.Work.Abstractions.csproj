@@ -4,7 +4,7 @@
     <PackageId>Novolis.Work.Abstractions</PackageId>
     <RootNamespace>Novolis.Work</RootNamespace>
     <IsPackable>true</IsPackable>
-    <Description>Provider-free work projects, issues, labels, templates, and store contracts.</Description>
+    <Description>Provider-free work projects, issues, labels, templates, store contracts, and the active-issue tracker.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 </Project>

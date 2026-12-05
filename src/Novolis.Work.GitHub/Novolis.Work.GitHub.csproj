@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <PackageId>Novolis.Work.GitHub</PackageId>
-    <Description>GitHub Issues adapter for Novolis.Work: label-membership projects, labels, and ISSUE_TEMPLATE catalog.</Description>
+    <Description>GitHub Issues adapter for Novolis.Work: label-membership projects, labels, issue templates, and commit-message linking.</Description>
     <IsPackable>true</IsPackable>
     <RootNamespace>Novolis.Work.GitHub</RootNamespace>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
