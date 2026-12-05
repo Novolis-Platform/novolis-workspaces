@@ -10,8 +10,15 @@ namespace Novolis.Work.GitHub;
 /// commit. A qualified <c>owner/name#n</c> refers to that repository only when the supplied owner
 /// and name match it.
 /// </summary>
-public static partial class GitHubWorkCommitLink
+public static class GitHubWorkCommitLink
 {
+    private static readonly Regex ClosingListRegex = new(
+        @"\b(?<kw>close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b(?<sep>\s*:|\s+)\s*(?<list>(?:[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)?#[0-9]+\b(?:(?:\s*,\s*(?:and\s+|or\s+)?|\s+(?:and|or)\s+)(?:[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)?#[0-9]+\b)*)",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
+    private static readonly Regex IssueMentionRegex = new(
+        @"(?<![A-Za-z0-9_])(?<repo>[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)?#(?<num>[0-9]+)(?![A-Za-z0-9_])",
+        RegexOptions.CultureInvariant | RegexOptions.Compiled);
     /// <summary>
     /// Links <paramref name="issue"/> from <paramref name="message"/>. When <paramref name="close"/>
     /// is false, a closing keyword that would close this item is rewritten to <c>Refs</c> so GitHub
@@ -63,7 +70,7 @@ public static partial class GitHubWorkCommitLink
         MentionsNumber(message ?? string.Empty, RequireNumber(issue), owner, name);
 
     static string Neutralize(string text, int number, string? owner, string? name) =>
-        ClosingList().Replace(text, match =>
+        ClosingListRegex.Replace(text, match =>
         {
             if (!MatchRefers(match.Value, number, owner, name))
                 return match.Value;
@@ -74,7 +81,7 @@ public static partial class GitHubWorkCommitLink
 
     static bool ClosesNumber(string text, int number, string? owner, string? name)
     {
-        foreach (Match match in ClosingList().Matches(text))
+        foreach (Match match in ClosingListRegex.Matches(text))
         {
             if (MatchRefers(match.Value, number, owner, name))
                 return true;
@@ -88,7 +95,7 @@ public static partial class GitHubWorkCommitLink
 
     static bool MatchRefers(string text, int number, string? owner, string? name)
     {
-        foreach (Match match in IssueMention().Matches(text))
+        foreach (Match match in IssueMentionRegex.Matches(text))
         {
             if (RefersTo(match, number, owner, name))
                 return true;
@@ -124,14 +131,4 @@ public static partial class GitHubWorkCommitLink
 
     static string Append(string text, string trailer) =>
         text.Length == 0 ? trailer : text + "\n\n" + trailer;
-
-    [GeneratedRegex(
-        @"\b(?<kw>close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b(?<sep>\s*:|\s+)\s*(?<list>(?:[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)?#[0-9]+\b(?:(?:\s*,\s*(?:and\s+|or\s+)?|\s+(?:and|or)\s+)(?:[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)?#[0-9]+\b)*)",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex ClosingList();
-
-    [GeneratedRegex(
-        @"(?<![A-Za-z0-9_])(?<repo>[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)?#(?<num>[0-9]+)(?![A-Za-z0-9_])",
-        RegexOptions.CultureInvariant)]
-    private static partial Regex IssueMention();
 }
