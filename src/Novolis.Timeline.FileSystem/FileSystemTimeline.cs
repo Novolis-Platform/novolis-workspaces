@@ -29,27 +29,7 @@ public sealed class FileSystemTimeline<TSnapshotRef> : ITimeline<TSnapshotRef>
     {
         TimelineNode<TSnapshotRef> node;
         lock (_gate)
-        {
-            var state = LoadState();
-            var branch = branchId ?? BranchId.Main;
-            if (!state.Branches.Any(b => b.Id == branch))
-                throw new TimelineException($"Branch '{branch}' does not exist.");
-
-            var resolvedParent = parentId;
-            if (resolvedParent is null && state.Heads.TryGetValue(branch, out var head))
-                resolvedParent = head;
-
-            node = new TimelineNode<TSnapshotRef>(
-                TimelineNodeId.New(),
-                resolvedParent,
-                branch,
-                snapshot,
-                metadata,
-                DateTimeOffset.UtcNow);
-
-            state.Heads[branch] = node.Id;
-            SaveState(state);
-        }
+            node = CreateNodeAndAdvanceHead(snapshot, metadata, parentId, branchId);
 
         await WriteNodeFileAsync(node, cancellationToken).ConfigureAwait(false);
         return node;
