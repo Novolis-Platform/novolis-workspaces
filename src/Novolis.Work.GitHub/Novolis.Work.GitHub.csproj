@@ -6,6 +6,7 @@
     <RootNamespace>Novolis.Work.GitHub</RootNamespace>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
+  <!-- This repository publishes the package id that moved from novolis-io. -->
   <ItemGroup>
     <PackageReference Include="Octokit" />
     <LibraryReference Include="Novolis.IO.GitHub" />
