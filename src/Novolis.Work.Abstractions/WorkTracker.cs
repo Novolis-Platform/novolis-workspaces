@@ -16,6 +16,8 @@ public sealed class WorkTracker
     }
 
     readonly Dictionary<string, WorkIssue> _working = new(StringComparer.OrdinalIgnoreCase);
+    readonly Dictionary<string, LinkMemory> _links = new(StringComparer.OrdinalIgnoreCase);
+    bool _choicePinned;
 
     /// <summary>Issue linked for the next commit, when one is selected.</summary>
     public WorkIssue? Active { get; private set; }
@@ -25,6 +27,9 @@ public sealed class WorkTracker
 
     /// <summary>Whether a successful push should close <see cref="Active"/>.</summary>
     public bool CloseAfterPush { get; set; }
+
+    /// <summary>The writer turned off commit linking for the current project.</summary>
+    public bool LinkSuppressed { get; private set; }
 
     /// <summary>Project last refreshed or started.</summary>
     public WorkProjectId? ProjectId { get; private set; }
@@ -40,18 +45,31 @@ public sealed class WorkTracker
         ProjectId = null;
     }
 
-    /// <summary>Loads open issues. Switching project drops the active item.</summary>
+    /// <summary>
+    /// Loads open issues. Each project keeps its commit link: an explicit choice, otherwise the
+    /// In progress issue. Switching project restores that project's link.
+    /// </summary>
     public async Task<IReadOnlyList<WorkIssue>> RefreshAsync(
         WorkProjectId projectId,
         CancellationToken cancellationToken = default)
     {
         var switching = ProjectId is { } current && current != projectId;
+        if (ProjectId is { } previous)
+            Remember(previous);
         var issues = await _issues.ListByProjectAsync(projectId, WorkIssueState.Open, cancellationToken)
             .ConfigureAwait(false);
         if (switching)
-            ClearAll();
+        {
+            _working.Clear();
+            Active = null;
+            CloseAfterPush = false;
+            LinkSuppressed = false;
+            _choicePinned = false;
+        }
+
         ProjectId = projectId;
         PruneWorking(issues);
+        Apply(projectId, issues);
         return issues;
     }
 
@@ -82,6 +100,10 @@ public sealed class WorkTracker
             .ConfigureAwait(false);
         ProjectId = projectId;
         Active = created;
+        CloseAfterPush = false;
+        LinkSuppressed = false;
+        _choicePinned = true;
+        Remember(projectId);
         PinWorking(created);
         return created;
     }
@@ -92,8 +114,13 @@ public sealed class WorkTracker
         ArgumentNullException.ThrowIfNull(issue);
         if (ProjectId is { } current && current != issue.ProjectId)
             throw new InvalidOperationException("The work item belongs to a different project.");
+        if (Active?.Id != issue.Id)
+            CloseAfterPush = false;
         ProjectId ??= issue.ProjectId;
         Active = issue;
+        LinkSuppressed = false;
+        _choicePinned = true;
+        Remember(issue.ProjectId);
     }
 
     /// <summary>Pins an open issue beside the editor for this session.</summary>
@@ -114,19 +141,81 @@ public sealed class WorkTracker
     /// <summary>Whether <paramref name="id"/> is pinned beside the editor.</summary>
     public bool IsWorking(WorkIssueId id) => _working.ContainsKey(id.Value);
 
-    /// <summary>Drops the commit link and the close choice (keeps working pins).</summary>
+    /// <summary>Drops the commit link for the current project and leaves later commits unlinked.</summary>
     public void Clear()
     {
         Active = null;
         CloseAfterPush = false;
+        LinkSuppressed = true;
+        _choicePinned = false;
+        if (ProjectId is { } project)
+            Remember(project);
     }
 
-    /// <summary>Drops commit link, close choice, and working pins.</summary>
+    /// <summary>Drops commit link, close choice, working pins, and per-project link memory.</summary>
     public void ClearAll()
     {
-        Clear();
+        Active = null;
+        CloseAfterPush = false;
+        LinkSuppressed = false;
+        _choicePinned = false;
         _working.Clear();
+        _links.Clear();
+        ProjectId = null;
     }
+
+    void Remember(WorkProjectId project)
+    {
+        _links[project.Value] = new LinkMemory(
+            Active is { } active && active.ProjectId == project ? active : null,
+            LinkSuppressed,
+            _choicePinned,
+            CloseAfterPush);
+    }
+
+    void Apply(WorkProjectId project, IReadOnlyList<WorkIssue> open)
+    {
+        if (_links.TryGetValue(project.Value, out var memory) && memory.Suppressed)
+        {
+            Active = null;
+            LinkSuppressed = true;
+            _choicePinned = false;
+            CloseAfterPush = false;
+            return;
+        }
+
+        if (_links.TryGetValue(project.Value, out memory) && memory.ChoicePinned && memory.Issue is not null)
+        {
+            var fresh = open.FirstOrDefault(issue => issue.Id == memory.Issue.Id);
+            Active = fresh ?? memory.Issue;
+            LinkSuppressed = false;
+            _choicePinned = true;
+            CloseAfterPush = memory.CloseAfterPush;
+            return;
+        }
+
+        var chosen = WorkActiveIssue.Choose(open);
+        if (chosen is null)
+        {
+            if (!_choicePinned)
+            {
+                Active = null;
+                CloseAfterPush = false;
+            }
+
+            LinkSuppressed = false;
+            return;
+        }
+
+        var same = Active?.Id == chosen.Id;
+        Active = chosen;
+        LinkSuppressed = false;
+        _choicePinned = false;
+        if (!same)
+            CloseAfterPush = false;
+    }
+
+    sealed record LinkMemory(WorkIssue? Issue, bool Suppressed, bool ChoicePinned, bool CloseAfterPush);
 
     /// <summary>
     /// Returns the commit message. The linker runs only when the active item belongs to

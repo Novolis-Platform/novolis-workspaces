@@ -46,11 +46,9 @@ public sealed class GitHubWorkIssueStore : IWorkIssueStore
         cancellationToken.ThrowIfCancellationRequested();
         EnsureAuth();
         var project = await RequireProjectAsync(projectId, cancellationToken).ConfigureAwait(false);
-        var membership = project.MembershipLabels[0];
         var request = new RepositoryIssueRequest
         {
             Filter = IssueFilter.All,
-            Labels = { membership },
             State = state switch
             {
                 WorkIssueState.Open => ItemStateFilter.Open,
@@ -63,6 +61,12 @@ public sealed class GitHubWorkIssueStore : IWorkIssueStore
             .ConfigureAwait(false);
         var listed = issues
             .Where(static i => i.PullRequest is null)
+            .Where(issue => GitHubIssueMembership.Belongs(
+                issue.Title,
+                issue.Labels.Select(label => label.Name),
+                project.Id.Value,
+                project.Title,
+                project.MembershipLabels))
             .Select(i => ToIssue(i, projectId))
             .ToArray();
         return await AttachStatusesAsync(listed, cancellationToken).ConfigureAwait(false);
@@ -254,6 +258,25 @@ public sealed class GitHubWorkIssueStore : IWorkIssueStore
             .Create(_options.Owner, _options.Name, number, body)
             .ConfigureAwait(false);
         return new WorkComment(comment.Id.ToString(), comment.Body, comment.CreatedAt);
+    }
+
+    /// <inheritdoc />
+    public async Task<WorkIssueActivity> ActivityAsync(WorkIssueId id, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!int.TryParse(id.Value, out var number) || !await AuthorizeGraphAsync(cancellationToken).ConfigureAwait(false))
+            return WorkIssueActivity.None;
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(TimeSpan.FromSeconds(8));
+        try
+        {
+            return await GitHubIssueActivity.TryLoadAsync(_graph, _options.Owner, _options.Name, number, limit.Token)
+                .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return WorkIssueActivity.None;
+        }
     }
 
     /// <inheritdoc />

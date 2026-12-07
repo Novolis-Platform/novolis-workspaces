@@ -186,4 +186,43 @@ public sealed class WorkTrackerTests
 
         await Assert.That(thrown).IsTrue();
     }
+
+    [Test]
+    public async Task Refresh_adopts_each_books_in_progress_issue_and_stop_keeps_commits_unlinked()
+    {
+        var store = new MemoryWorkStore();
+        var harbor = await store.CreateAsync("Harbor");
+        var headland = await store.CreateAsync("Headland");
+        store.Seed(Issue(harbor.Id, "14", "Coffee", hoursAgo: 0));
+        store.Seed(Issue(harbor.Id, "9", "Older", hoursAgo: 3));
+        store.Seed(Issue(headland.Id, "3", "Jetty", hoursAgo: 0));
+        var tracker = new WorkTracker(store);
+
+        await tracker.RefreshAsync(harbor.Id);
+        await Assert.That(tracker.Active!.Id.Value).IsEqualTo("14");
+        tracker.Select(store.Seeded("9"));
+        await tracker.RefreshAsync(harbor.Id);
+        await Assert.That(tracker.Active!.Id.Value).IsEqualTo("9");
+
+        await tracker.RefreshAsync(headland.Id);
+        await Assert.That(tracker.Active!.Id.Value).IsEqualTo("3");
+        await tracker.RefreshAsync(harbor.Id);
+        await Assert.That(tracker.Active!.Id.Value).IsEqualTo("9");
+
+        tracker.Clear();
+        string Link(string text, WorkIssueId id, bool close) => text + ":" + id.Value;
+        await Assert.That(tracker.PrepareCommit("Chapter", harbor.Id, Link)).IsEqualTo("Chapter");
+        await tracker.RefreshAsync(harbor.Id);
+        await Assert.That(tracker.Active).IsNull();
+        await tracker.RefreshAsync(headland.Id);
+        await Assert.That(tracker.Active!.Id.Value).IsEqualTo("3");
+    }
+
+    static WorkIssue Issue(WorkProjectId project, string id, string title, int hoursAgo) =>
+        new(
+            new WorkIssueId(id),
+            project,
+            title,
+            updatedAt: DateTimeOffset.UtcNow.AddHours(-hoursAgo),
+            status: new WorkIssueStatus("S", "In progress", "started", keepsOpen: true));
 }

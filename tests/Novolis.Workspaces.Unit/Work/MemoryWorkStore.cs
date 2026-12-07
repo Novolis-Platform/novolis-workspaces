@@ -70,6 +70,10 @@ internal sealed class MemoryWorkStore :
         return Task.FromResult<IReadOnlyList<WorkIssue>>(list);
     }
 
+    public void Seed(WorkIssue issue) => _issues[issue.Id.Value] = issue;
+
+    public WorkIssue Seeded(string id) => _issues[id];
+
     public Task<WorkIssue?> GetAsync(WorkIssueId id, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();

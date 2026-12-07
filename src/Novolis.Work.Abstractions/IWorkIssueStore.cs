@@ -50,4 +50,8 @@ public interface IWorkIssueStore
         string statusId,
         CancellationToken cancellationToken = default) =>
         throw new NotSupportedException("This work store does not set issue status.");
+
+    /// <summary>Workflow runs and releases associated with the issue. Empty when this store has none.</summary>
+    Task<WorkIssueActivity> ActivityAsync(WorkIssueId id, CancellationToken cancellationToken = default) =>
+        Task.FromResult(WorkIssueActivity.None);
 }
