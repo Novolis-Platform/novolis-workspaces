@@ -11,7 +11,8 @@ public sealed class WorkIssue
         string? body = null,
         WorkIssueState state = WorkIssueState.Open,
         IReadOnlyList<string>? labels = null,
-        DateTimeOffset? updatedAt = null)
+        DateTimeOffset? updatedAt = null,
+        WorkIssueStatus? status = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(title);
         Id = id;
@@ -26,6 +27,7 @@ public sealed class WorkIssue
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray();
         UpdatedAt = updatedAt ?? DateTimeOffset.UtcNow;
+        Status = status;
     }
 
     /// <summary>Issue id.</summary>
@@ -48,4 +50,11 @@ public sealed class WorkIssue
 
     /// <summary>Last update time (UTC).</summary>
     public DateTimeOffset UpdatedAt { get; }
+
+    /// <summary>GitHub issue status, when the repository has one. Never encoded as a label.</summary>
+    public WorkIssueStatus? Status { get; }
+
+    /// <summary>Returns a copy with <paramref name="status"/> attached. Labels are unchanged.</summary>
+    public WorkIssue WithStatus(WorkIssueStatus? status) =>
+        new(Id, ProjectId, Title, Body, State, Labels, UpdatedAt, status);
 }

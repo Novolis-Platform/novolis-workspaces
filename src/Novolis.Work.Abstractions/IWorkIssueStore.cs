@@ -39,4 +39,15 @@ public interface IWorkIssueStore
     Task<IReadOnlyList<WorkComment>> ListCommentsAsync(
         WorkIssueId id,
         CancellationToken cancellationToken = default);
+
+    /// <summary>GitHub issue statuses in display order. Empty when this store has none.</summary>
+    Task<IReadOnlyList<WorkIssueStatus>> ListStatusesAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<WorkIssueStatus>>([]);
+
+    /// <summary>Sets the GitHub issue status. Stores without issue statuses throw.</summary>
+    Task<WorkIssue> SetStatusAsync(
+        WorkIssueId id,
+        string statusId,
+        CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("This work store does not set issue status.");
 }

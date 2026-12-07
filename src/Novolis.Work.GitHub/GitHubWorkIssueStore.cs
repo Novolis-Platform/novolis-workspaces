@@ -1,3 +1,4 @@
+using System.Net.Http.Headers;
 using Novolis.Work;
 using Octokit;
 
@@ -11,6 +12,8 @@ public sealed class GitHubWorkIssueStore : IWorkIssueStore
     readonly GitHubWorkProjectStore _projects;
     readonly IIssueTemplateCatalog _templates;
     readonly GitHubWorkLabelStore _labels;
+    readonly HttpClient _graph = new();
+    IReadOnlyList<WorkIssueStatus> _statusOptions = [];
 
     /// <summary>Creates an issue store.</summary>
     public GitHubWorkIssueStore(
@@ -30,6 +33,8 @@ public sealed class GitHubWorkIssueStore : IWorkIssueStore
         _projects = projects;
         _templates = templates;
         _labels = labels;
+        _graph.DefaultRequestHeaders.UserAgent.ParseAdd("Novolis.Work.GitHub");
+        _graph.DefaultRequestHeaders.Accept.ParseAdd("application/json");
     }
 
     /// <inheritdoc />
@@ -56,10 +61,11 @@ public sealed class GitHubWorkIssueStore : IWorkIssueStore
         var issues = await _session.Client.Issue
             .GetAllForRepository(_options.Owner, _options.Name, request)
             .ConfigureAwait(false);
-        return issues
+        var listed = issues
             .Where(static i => i.PullRequest is null)
             .Select(i => ToIssue(i, projectId))
             .ToArray();
+        return await AttachStatusesAsync(listed, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -77,7 +83,11 @@ public sealed class GitHubWorkIssueStore : IWorkIssueStore
             if (issue.PullRequest is not null)
                 return null;
             var projectId = await ResolveProjectIdAsync(issue, cancellationToken).ConfigureAwait(false);
-            return projectId is null ? null : ToIssue(issue, projectId.Value);
+            if (projectId is null)
+                return null;
+            var attached = await AttachStatusesAsync([ToIssue(issue, projectId.Value)], cancellationToken)
+                .ConfigureAwait(false);
+            return attached[0];
         }
         catch (NotFoundException)
         {
@@ -106,7 +116,9 @@ public sealed class GitHubWorkIssueStore : IWorkIssueStore
         var created = await _session.Client.Issue
             .Create(_options.Owner, _options.Name, newIssue)
             .ConfigureAwait(false);
-        return ToIssue(created, request.ProjectId);
+        var attached = await AttachStatusesAsync([ToIssue(created, request.ProjectId)], cancellationToken)
+            .ConfigureAwait(false);
+        return attached[0];
     }
 
     async Task<(string Title, string? Body, List<string> Labels)> ResolveCreateFieldsAsync(
@@ -160,7 +172,48 @@ public sealed class GitHubWorkIssueStore : IWorkIssueStore
             .ConfigureAwait(false);
         var projectId = await ResolveProjectIdAsync(updated, cancellationToken).ConfigureAwait(false)
             ?? throw new InvalidOperationException($"Issue '{id}' is not a member of a registered project.");
-        return ToIssue(updated, projectId);
+        var attached = await AttachStatusesAsync([ToIssue(updated, projectId)], cancellationToken)
+            .ConfigureAwait(false);
+        return attached[0];
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<WorkIssueStatus>> ListStatusesAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (_statusOptions.Count > 0)
+            return _statusOptions;
+        if (!await AuthorizeGraphAsync(cancellationToken).ConfigureAwait(false))
+            return [];
+        var snapshot = await GitHubIssueStatuses.TryLoadAsync(
+            _graph,
+            _options.Owner,
+            _options.Name,
+            [],
+            cancellationToken).ConfigureAwait(false);
+        _statusOptions = snapshot?.Options ?? [];
+        return _statusOptions;
+    }
+
+    /// <inheritdoc />
+    public async Task<WorkIssue> SetStatusAsync(
+        WorkIssueId id,
+        string statusId,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        EnsureAuth();
+        if (!await AuthorizeGraphAsync(cancellationToken).ConfigureAwait(false))
+            throw new InvalidOperationException("GitHub work session is not authenticated.");
+        await GitHubIssueStatuses.SetAsync(
+            _graph,
+            _options.Owner,
+            _options.Name,
+            ParseNumber(id),
+            statusId,
+            cancellationToken).ConfigureAwait(false);
+        return await GetAsync(id, cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidOperationException($"Issue '{id}' was not found.");
     }
 
     /// <inheritdoc />
@@ -182,7 +235,9 @@ public sealed class GitHubWorkIssueStore : IWorkIssueStore
             .ConfigureAwait(false);
         var projectId = await ResolveProjectIdAsync(updated, cancellationToken).ConfigureAwait(false)
             ?? throw new InvalidOperationException($"Issue '{id}' is not a member of a registered project.");
-        return ToIssue(updated, projectId);
+        var attached = await AttachStatusesAsync([ToIssue(updated, projectId)], cancellationToken)
+            .ConfigureAwait(false);
+        return attached[0];
     }
 
     /// <inheritdoc />
@@ -255,5 +310,53 @@ public sealed class GitHubWorkIssueStore : IWorkIssueStore
     {
         if (!_session.IsAuthenticated)
             throw new InvalidOperationException("GitHub work session is not authenticated.");
+    }
+
+    async Task<bool> AuthorizeGraphAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        Credentials credentials;
+        try
+        {
+            credentials = await _session.Client.Connection.CredentialStore.GetCredentials().ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(credentials.Password))
+            return false;
+        _graph.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", credentials.Password);
+        return true;
+    }
+
+    async Task<IReadOnlyList<WorkIssue>> AttachStatusesAsync(
+        IReadOnlyList<WorkIssue> issues,
+        CancellationToken cancellationToken)
+    {
+        if (issues.Count == 0 || !await AuthorizeGraphAsync(cancellationToken).ConfigureAwait(false))
+            return issues;
+        var numbers = new List<int>(issues.Count);
+        foreach (var issue in issues)
+        {
+            if (int.TryParse(issue.Id.Value, out var number))
+                numbers.Add(number);
+        }
+
+        var snapshot = await GitHubIssueStatuses.TryLoadAsync(
+            _graph,
+            _options.Owner,
+            _options.Name,
+            numbers,
+            cancellationToken).ConfigureAwait(false);
+        if (snapshot is null)
+            return issues;
+        _statusOptions = snapshot.Options;
+        return issues
+            .Select(issue => int.TryParse(issue.Id.Value, out var number) && snapshot.ByNumber.TryGetValue(number, out var status)
+                ? issue.WithStatus(status)
+                : issue)
+            .ToArray();
     }
 }

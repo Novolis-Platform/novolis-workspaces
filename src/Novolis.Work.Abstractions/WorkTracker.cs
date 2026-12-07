@@ -15,8 +15,13 @@ public sealed class WorkTracker
         _issues = issues;
     }
 
-    /// <summary>Issue the writer is working on, when one is selected.</summary>
+    readonly Dictionary<string, WorkIssue> _working = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Issue linked for the next commit, when one is selected.</summary>
     public WorkIssue? Active { get; private set; }
+
+    /// <summary>Issues pinned beside the editor for this writing session (not a GitHub label).</summary>
+    public IReadOnlyList<WorkIssue> Working => _working.Values.OrderBy(issue => issue.Id.Value, StringComparer.OrdinalIgnoreCase).ToArray();
 
     /// <summary>Whether a successful push should close <see cref="Active"/>.</summary>
     public bool CloseAfterPush { get; set; }
@@ -31,7 +36,7 @@ public sealed class WorkTracker
         if (ReferenceEquals(_issues, issues))
             return;
         _issues = issues;
-        Clear();
+        ClearAll();
         ProjectId = null;
     }
 
@@ -44,9 +49,22 @@ public sealed class WorkTracker
         var issues = await _issues.ListByProjectAsync(projectId, WorkIssueState.Open, cancellationToken)
             .ConfigureAwait(false);
         if (switching)
-            Clear();
+            ClearAll();
         ProjectId = projectId;
+        PruneWorking(issues);
         return issues;
+    }
+
+    void PruneWorking(IReadOnlyList<WorkIssue> open)
+    {
+        var live = open.Select(issue => issue.Id.Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var id in _working.Keys.ToArray())
+        {
+            if (!live.Contains(id))
+                _working.Remove(id);
+            else
+                _working[id] = open.First(issue => issue.Id.Value == id);
+        }
     }
 
     /// <summary>Creates an issue and makes it the active item.</summary>
@@ -55,18 +73,20 @@ public sealed class WorkTracker
         string title,
         string? body = null,
         string? templateId = null,
+        IReadOnlyList<string>? labels = null,
         CancellationToken cancellationToken = default)
     {
         var created = await _issues.CreateAsync(
-                new CreateWorkIssueRequest(projectId, title, body, templateId),
+                new CreateWorkIssueRequest(projectId, title, body, templateId, labels),
                 cancellationToken)
             .ConfigureAwait(false);
         ProjectId = projectId;
         Active = created;
+        PinWorking(created);
         return created;
     }
 
-    /// <summary>Selects an issue that belongs to the current project.</summary>
+    /// <summary>Selects an issue that belongs to the current project (commit link).</summary>
     public void Select(WorkIssue issue)
     {
         ArgumentNullException.ThrowIfNull(issue);
@@ -76,11 +96,36 @@ public sealed class WorkTracker
         Active = issue;
     }
 
-    /// <summary>Drops the active item and the close choice.</summary>
+    /// <summary>Pins an open issue beside the editor for this session.</summary>
+    public void PinWorking(WorkIssue issue)
+    {
+        ArgumentNullException.ThrowIfNull(issue);
+        if (issue.State == WorkIssueState.Closed)
+            return;
+        if (ProjectId is { } current && current != issue.ProjectId)
+            throw new InvalidOperationException("The work item belongs to a different project.");
+        ProjectId ??= issue.ProjectId;
+        _working[issue.Id.Value] = issue;
+    }
+
+    /// <summary>Removes an issue from the editor working strip.</summary>
+    public void UnpinWorking(WorkIssueId id) => _working.Remove(id.Value);
+
+    /// <summary>Whether <paramref name="id"/> is pinned beside the editor.</summary>
+    public bool IsWorking(WorkIssueId id) => _working.ContainsKey(id.Value);
+
+    /// <summary>Drops the commit link and the close choice (keeps working pins).</summary>
     public void Clear()
     {
         Active = null;
         CloseAfterPush = false;
+    }
+
+    /// <summary>Drops commit link, close choice, and working pins.</summary>
+    public void ClearAll()
+    {
+        Clear();
+        _working.Clear();
     }
 
     /// <summary>
